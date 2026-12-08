@@ -21,6 +21,7 @@ REGISTERED_ROUTES: tuple[dict[str, str], ...] = (
     {"method": "GET", "path": "/healthz", "summary": "Service health and active edition version"},
     {"method": "GET", "path": "/routes", "summary": "List registered HTTP API routes"},
     {"method": "POST", "path": "/api/rag/ask", "summary": "Multi-turn SOP retrieval with ACL and grounding"},
+    {"method": "POST", "path": "/api/rag/ask-batch", "summary": "Batch re-check of SOP queries on one edition snapshot"},
     {"method": "POST", "path": "/api/rag/acl-prune", "summary": "Pre-scoring voltage qualification ACL pruning"},
     {"method": "POST", "path": "/api/rag/ground", "summary": "Citation grounding and free-energy abstention"},
     {"method": "GET", "path": "/api/editions/state", "summary": "Inspect edition vault state and config_hash"},
@@ -112,6 +113,15 @@ class TractionHttpHandler(BaseHTTPRequestHandler):
                 if path == "/api/rag/ask":
                     res = self.coordinator.ask_switching_sop(payload)
                     self._send_json(HTTPStatus.OK, res)
+                elif path == "/api/rag/ask-batch":
+                    queries = payload.get("queries")
+                    if not isinstance(queries, list):
+                        raise ValueError("queries must be a list of ask payloads")
+                    res = self.coordinator.ask_switching_sop_batch(
+                        queries,
+                        record_ledger=bool(payload.get("record_ledger", True)),
+                    )
+                    self._send_json(HTTPStatus.OK, {"results": res})
                 elif path == "/api/rag/acl-prune":
                     res = self.coordinator.prune_acl(payload)
                     self._send_json(HTTPStatus.OK, res)

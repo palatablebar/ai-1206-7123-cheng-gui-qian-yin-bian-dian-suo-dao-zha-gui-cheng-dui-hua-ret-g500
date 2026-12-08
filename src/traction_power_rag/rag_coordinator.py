@@ -18,6 +18,9 @@ from traction_power_rag.feeder_clause_fuser import (
     FusionConfig,
     FusionQuery,
 )
+from traction_power_rag.interlock_precondition_gate import (
+    InterlockPreconditionGateService,
+)
 from traction_power_rag.relay_ground_check import (
     GroundedCandidate,
     GroundingConfig,
@@ -102,6 +105,7 @@ class TractionRagCoordinator:
         self.lexer = SubstationDialogLexerService()
         self.acl_pruner = VoltageAclPrunerService(rules=acl_rules, config_hash=state.config_hash)
         self.rev_resolver = SwitchRevResolverService(config_hash=state.config_hash)
+        self.precondition_gate = InterlockPreconditionGateService(self.acl_pruner)
         self.fuser = FeederClauseFuserService(
             FusionConfig.from_dict(state.policy.get("fusion", {}))
         )
@@ -118,6 +122,41 @@ class TractionRagCoordinator:
 
     def ask_switching_sop(self, payload: dict[str, Any], record_ledger: bool = True) -> dict[str, Any]:
         """Execute full conversational RAG pipeline with pre-scoring ACL & revision pruning."""
+        if not isinstance(payload, dict):
+            raise ValueError("Request payload must be a JSON object")
+        state = self.vault.get_state()
+        rev_nodes = [SopRevisionNode.from_dict(r) for r in state.revisions]
+        return self._ask_with_state(payload, state=state, rev_nodes=rev_nodes, record_ledger=record_ledger)
+
+    def ask_switching_sop_batch(
+        self,
+        payloads: list[dict[str, Any]],
+        record_ledger: bool = True,
+    ) -> list[dict[str, Any]]:
+        """Re-check a batch of queries against one consistent vault snapshot.
+
+        Every item runs through the exact same pipeline as `ask_switching_sop`,
+        so batch re-check results match individually issued queries while sharing
+        a single edition-state read across the batch.
+        """
+        if not isinstance(payloads, (list, tuple)):
+            raise ValueError("Batch payload must be a list of ask payloads")
+        state = self.vault.get_state()
+        rev_nodes = [SopRevisionNode.from_dict(r) for r in state.revisions]
+        return [
+            self._ask_with_state(payload, state=state, rev_nodes=rev_nodes, record_ledger=record_ledger)
+            for payload in payloads
+        ]
+
+    def _ask_with_state(
+        self,
+        payload: dict[str, Any],
+        *,
+        state: Any,
+        rev_nodes: list[SopRevisionNode],
+        record_ledger: bool,
+    ) -> dict[str, Any]:
+        """Run the ask pipeline against a fixed edition snapshot and revision nodes."""
         if not isinstance(payload, dict):
             raise ValueError("Request payload must be a JSON object")
         utterance = payload.get("utterance")
@@ -142,8 +181,6 @@ class TractionRagCoordinator:
         )
         lex_result = self.lexer.lex_dialog(lex_req)
 
-        state = self.vault.get_state()
-        rev_nodes = [SopRevisionNode.from_dict(r) for r in state.revisions]
         rev_report = self.rev_resolver.resolve_active(
             revisions=rev_nodes,
             query_utc=query_utc,
@@ -168,6 +205,17 @@ class TractionRagCoordinator:
 
         admitted_set = set(acl_report.admitted_rev_ids)
         admitted_nodes = [r for r in rev_report.active_revisions if r.rev_id in admitted_set]
+
+        # Interlock precondition gate: an admitted revision may only issue a checklist
+        # while every required precondition rule exists, is viewable by the operator,
+        # and remains the current edition.
+        gate_report = self.precondition_gate.evaluate(
+            revisions=rev_nodes,
+            resolution=rev_report,
+            admitted_rev_ids=acl_report.admitted_rev_ids,
+            operator_role=role_level,
+        )
+        issuable_set = set(gate_report.issuable_rev_ids)
 
         if acl_report.all_denied:
             fusion_candidates: tuple[Any, ...] = ()
@@ -209,25 +257,38 @@ class TractionRagCoordinator:
             )
             fusion_report = self.fuser.fuse_single(f_query, fusion_docs, top_k=top_k)
             fusion_candidates = fusion_report.candidates
-            grounded_inputs = tuple(
-                GroundedCandidate(
-                    rev_id=c.rev_id,
-                    title=c.title,
-                    voltage_level=c.voltage_level,
-                    content=c.content,
-                    rrf_score=c.rrf_score,
-                    combined_logit=c.combined_logit,
-                    bm25_score=c.bm25_score,
-                    semantic_score=c.semantic_score,
+            top_candidate = fusion_candidates[0] if fusion_candidates else None
+            if top_candidate is not None and top_candidate.rev_id not in issuable_set:
+                # The operation the operator asked about fails its interlock
+                # precondition check: no checklist may be issued for it.
+                ground_req = GroundingRequest(
+                    query_text=lex_result.expanded_query,
+                    candidates=(),
+                    precondition_blocked=True,
+                    precondition_reason_codes=gate_report.blocking_reasons_for(top_candidate.rev_id),
+                    draft_answer=payload.get("draft_answer"),
                 )
-                for c in fusion_candidates
-            )
-            ground_req = GroundingRequest(
-                query_text=lex_result.expanded_query,
-                candidates=grounded_inputs,
-                acl_denied=False,
-                draft_answer=payload.get("draft_answer"),
-            )
+            else:
+                grounded_inputs = tuple(
+                    GroundedCandidate(
+                        rev_id=c.rev_id,
+                        title=c.title,
+                        voltage_level=c.voltage_level,
+                        content=c.content,
+                        rrf_score=c.rrf_score,
+                        combined_logit=c.combined_logit,
+                        bm25_score=c.bm25_score,
+                        semantic_score=c.semantic_score,
+                    )
+                    for c in fusion_candidates
+                    if c.rev_id in issuable_set
+                )
+                ground_req = GroundingRequest(
+                    query_text=lex_result.expanded_query,
+                    candidates=grounded_inputs,
+                    acl_denied=False,
+                    draft_answer=payload.get("draft_answer"),
+                )
 
         ground_decision = self.grounder.verify_grounding(ground_req)
 
@@ -249,6 +310,8 @@ class TractionRagCoordinator:
                         "top_confidence": round(ground_decision.top_confidence, 6),
                         "free_energy": round(ground_decision.helmholtz_free_energy, 6),
                         "admitted_count": len(admitted_nodes),
+                        "precondition_blocked_rev_ids": list(gate_report.blocked_rev_ids),
+                        "precondition_reason_codes": list(gate_report.blocking_reason_codes),
                     },
                 )
             )
@@ -266,6 +329,7 @@ class TractionRagCoordinator:
                 "overlap_conflicts": [c.to_dict() for c in rev_report.overlap_conflicts],
             },
             "acl_prune": acl_report.to_dict(),
+            "precondition_gate": gate_report.to_dict(),
             "fusion_candidates": [c.to_dict() for c in fusion_candidates],
             "grounding": ground_decision.to_dict(),
             "ledger_entry": ledger_entry_dict,
@@ -305,6 +369,8 @@ class TractionRagCoordinator:
             denied_reason_codes=tuple(str(x) for x in (payload.get("denied_reason_codes") or ())),
             draft_answer=payload.get("draft_answer"),
             no_active_editions=bool(payload.get("no_active_editions", False)),
+            precondition_blocked=bool(payload.get("precondition_blocked", False)),
+            precondition_reason_codes=tuple(str(x) for x in (payload.get("precondition_reason_codes") or ())),
         )
         return self.grounder.verify_grounding(req).to_dict()
 

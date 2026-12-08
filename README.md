@@ -8,9 +8,10 @@
 
 - `substation_dialog_lexer`：多轮追问分词、BOM/零宽符与全半角归一化、字符/UTF-8字节精确偏移映射及指代消解。
 - `voltage_acl_pruner`：1500V 直流 / 35kV 交流 / 110kV 主变 / 见习观摩四级资质前置裁剪，基于显式优先级格确保顺序无关裁决，并绑定 `config_hash` 缓存。
-- `switch_rev_resolver`：规程修订 DAG 环检测（Tarjan/DFS）与严格 UTC 半开生效窗 `[start, end)` 裁剪，自动屏蔽已废止或未生效细则。
+- `switch_rev_resolver`：规程修订 DAG 环检测（Tarjan/DFS）与严格 UTC 半开生效窗 `[start, end)` 裁剪，自动屏蔽已废止或未生效细则；预发版未生效时现行版仍可检索。
+- `interlock_precondition_gate`：联锁前置细则出单门禁，逐条核验 `requires_rev_ids` 前置细则的存在性、生效状态与查阅权限；前置作废或越权时关联操作不得出单，且核对单不泄露越权细则编号与正文。
 - `feeder_clause_fuser`：BM25 与语义哈希投影余弦两路异构 RRF 融合，严格保障单条与混长短拼批推理一致（Batch Invariance）。
-- `relay_ground_check`：逐句引用溯源核验、极值平移温度缩放 Softmax 校准、Helmholtz 自由能与支持度双重拒答门控（`ACL_DENIED` / `ABSTAIN_INSUFFICIENT_EVIDENCE`）。
+- `relay_ground_check`：逐句引用溯源核验、极值平移温度缩放 Softmax 校准、Helmholtz 自由能与支持度双重拒答门控（`ACL_DENIED` / `PRECONDITION_BLOCKED` / `ABSTAIN_INSUFFICIENT_EVIDENCE`）。
 - `traction_edition_vault`：基于 SQLite WAL `BEGIN IMMEDIATE` 事务乐观锁发版与废止规程修订，更新 `config_hash` 并广播失效下游三处缓存。
 - `breaker_cite_ledger`：SHA-256 哈希链引用溯源核对单与越权拦截台账，支持 `fsync + os.replace` 原子 JSON 导出。
 - `substation_rag_eval`：离线评估 Recall@k、MRR 与引用忠实度，显式分桶安全处理空正例与 ACL 空检索池。
@@ -34,6 +35,7 @@ PYTHONPATH=src python3 -m traction_power_rag.server --host 0.0.0.0 --port 8000
 - `GET /healthz`：健康检查与当前版本指纹。
 - `GET /routes`：导出全部 HTTP 路由清单。
 - `POST /api/rag/ask`：多轮对话检索与引用核对单生成。
+- `POST /api/rag/ask-batch`：同一版本快照上的同批复查，结果与逐条问询一致。
 - `POST /api/rag/acl-prune`：前置电压资质 ACL 裁剪校验。
 - `POST /api/rag/ground`：逐句引用溯源核验与自由能拒答测试。
 - `GET /api/editions/state`：查询当前规程版本号、`config_hash` 及修订列表。

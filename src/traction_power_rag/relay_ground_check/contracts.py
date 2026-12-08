@@ -8,6 +8,7 @@ from typing import Any
 
 ABSTAIN_ACL_DENIED = "ACL_DENIED"
 ABSTAIN_INSUFFICIENT_EVIDENCE = "ABSTAIN_INSUFFICIENT_EVIDENCE"
+ABSTAIN_PRECONDITION_BLOCKED = "PRECONDITION_BLOCKED"
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,8 @@ class GroundingRequest:
     denied_reason_codes: tuple[str, ...] = ()
     draft_answer: str | None = None
     no_active_editions: bool = False
+    precondition_blocked: bool = False
+    precondition_reason_codes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -32,6 +32,28 @@ def format_utc_timestamp(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def window_exclusion_reason(rev: SopRevisionNode, query_dt: datetime) -> str | None:
+    """Return the exclusion reason when rev's half-open window misses query_dt, else None."""
+    start_dt = parse_utc_timestamp(rev.effective_start_utc)
+    end_dt = parse_utc_timestamp(rev.effective_end_utc) if rev.effective_end_utc else None
+    if end_dt is not None and end_dt <= start_dt:
+        return "EMPTY_EFFECTIVE_WINDOW"
+    if query_dt < start_dt:
+        return "NOT_YET_EFFECTIVE"
+    if end_dt is not None and query_dt >= end_dt:
+        return "EXPIRED_EFFECTIVE_WINDOW"
+    return None
+
+
+def build_successor_index(revisions: Sequence[SopRevisionNode]) -> dict[str, list[SopRevisionNode]]:
+    """Map each superseded rev_id to the revisions claiming to supersede it."""
+    index: dict[str, list[SopRevisionNode]] = {}
+    for rev in revisions:
+        if rev.supersedes_rev_id:
+            index.setdefault(rev.supersedes_rev_id, []).append(rev)
+    return index
+
+
 class SwitchRevResolverService:
     """Resolves valid, acyclic, in-window SOP revisions with config_hash caching."""
 
@@ -230,11 +252,7 @@ class SwitchRevResolverService:
         topo_order = self.validate_dag(revisions)
         overlaps = self.detect_window_overlaps(revisions)
 
-        superseded_targets: set[str] = {
-            rev.supersedes_rev_id
-            for rev in revisions
-            if rev.supersedes_rev_id and rev.status == "ACTIVE"
-        }
+        successors_by_target = build_successor_index(revisions)
 
         active: list[SopRevisionNode] = []
         excluded: list[ExcludedRevisionRecord] = []
@@ -243,19 +261,18 @@ class SwitchRevResolverService:
             if rev.status == "REVOKED":
                 excluded.append(ExcludedRevisionRecord(rev.rev_id, rev.clause_id, "REV_STATUS_REVOKED"))
                 continue
-            if rev.status == "SUPERSEDED" or rev.rev_id in superseded_targets:
+            successors = successors_by_target.get(rev.rev_id, ())
+            # A superseding pre-release that is not yet effective does not knock out the
+            # current edition: the predecessor stays retrievable while its own window holds.
+            if any(s.status == "ACTIVE" and window_exclusion_reason(s, query_dt) is None for s in successors):
                 excluded.append(ExcludedRevisionRecord(rev.rev_id, rev.clause_id, "REV_STATUS_SUPERSEDED"))
                 continue
-            start_dt = parse_utc_timestamp(rev.effective_start_utc)
-            end_dt = parse_utc_timestamp(rev.effective_end_utc) if rev.effective_end_utc else None
-            if end_dt is not None and end_dt <= start_dt:
-                excluded.append(ExcludedRevisionRecord(rev.rev_id, rev.clause_id, "EMPTY_EFFECTIVE_WINDOW"))
+            if rev.status == "SUPERSEDED" and not successors:
+                excluded.append(ExcludedRevisionRecord(rev.rev_id, rev.clause_id, "REV_STATUS_SUPERSEDED"))
                 continue
-            if query_dt < start_dt:
-                excluded.append(ExcludedRevisionRecord(rev.rev_id, rev.clause_id, "NOT_YET_EFFECTIVE"))
-                continue
-            if end_dt is not None and query_dt >= end_dt:
-                excluded.append(ExcludedRevisionRecord(rev.rev_id, rev.clause_id, "EXPIRED_EFFECTIVE_WINDOW"))
+            window_reason = window_exclusion_reason(rev, query_dt)
+            if window_reason is not None:
+                excluded.append(ExcludedRevisionRecord(rev.rev_id, rev.clause_id, window_reason))
                 continue
             active.append(rev)
 

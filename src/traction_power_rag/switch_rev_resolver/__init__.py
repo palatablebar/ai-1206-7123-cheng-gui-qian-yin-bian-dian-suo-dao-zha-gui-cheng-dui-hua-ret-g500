@@ -8,7 +8,9 @@ from traction_power_rag.switch_rev_resolver.contracts import (
 )
 from traction_power_rag.switch_rev_resolver.service import (
     SwitchRevResolverService,
+    build_successor_index,
     parse_utc_timestamp,
+    window_exclusion_reason,
 )
 
 __all__ = [
@@ -17,5 +19,7 @@ __all__ = [
     "RevisionResolutionReport",
     "SopRevisionNode",
     "SwitchRevResolverService",
+    "build_successor_index",
     "parse_utc_timestamp",
+    "window_exclusion_reason",
 ]

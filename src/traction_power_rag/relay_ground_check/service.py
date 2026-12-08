@@ -9,6 +9,7 @@ from typing import Sequence
 from traction_power_rag.relay_ground_check.contracts import (
     ABSTAIN_ACL_DENIED,
     ABSTAIN_INSUFFICIENT_EVIDENCE,
+    ABSTAIN_PRECONDITION_BLOCKED,
     GroundedCandidate,
     GroundingConfig,
     GroundingDecision,
@@ -20,6 +21,28 @@ from traction_power_rag.relay_ground_check.contracts import (
 SENTENCE_SPLIT_RE = re.compile(r"[。；;！!？?\n]+")
 TERM_RE = re.compile(r"[A-Za-z0-9_.]+|[\u4e00-\u9fff]+")
 SPEC_NUMBER_RE = re.compile(r"\b\d+(?:\.\d+)?(?:kV|V)?\b", re.IGNORECASE)
+
+
+# Leak-safe blocking explanations: reason codes only, never rule ids or content.
+PRECONDITION_REASON_TEXTS: dict[str, str] = {
+    "PRECONDITION_REVOKED": "关联联锁前置细则已作废",
+    "PRECONDITION_ACL_DENIED": "关联联锁前置细则超出当前电压资质查阅权限",
+    "PRECONDITION_SUPERSEDED": "关联联锁前置细则已换版生效，原规程待重新核验",
+    "PRECONDITION_MISSING": "关联联锁前置细则在现行规程库中缺失",
+    "PRECONDITION_NOT_EFFECTIVE": "关联联锁前置细则不在生效窗口内",
+    "PRECONDITION_BLOCKED": "关联联锁前置细则未通过核验",
+}
+
+
+def compose_precondition_block_message(reason_codes: Sequence[str]) -> str:
+    """Compose the blocked-checklist explanation without leaking rule ids or content."""
+    texts = [
+        PRECONDITION_REASON_TEXTS.get(code, PRECONDITION_REASON_TEXTS["PRECONDITION_BLOCKED"])
+        for code in dict.fromkeys(reason_codes)
+    ]
+    if not texts:
+        texts = [PRECONDITION_REASON_TEXTS["PRECONDITION_BLOCKED"]]
+    return "联锁前置核验未通过：" + "；".join(texts) + "。依据联锁前置细则管控要求，本次关联操作不予出单。"
 
 
 def shifted_temperature_softmax(logits: Sequence[float], temperature: float) -> tuple[tuple[float, ...], float, float]:
@@ -107,6 +130,23 @@ class RelayGroundCheckService:
                 sentence_groundings=(),
                 overall_support_ratio=0.0,
                 checklist_answer="权限校验未通过：当前操作员电压等级资质不足，禁止检索或引用受限倒闸细则。",
+            )
+
+        if request.precondition_blocked:
+            reasons = request.precondition_reason_codes or ("PRECONDITION_BLOCKED",)
+            return GroundingDecision(
+                decision="ABSTAIN",
+                abstain_code=ABSTAIN_PRECONDITION_BLOCKED,
+                abstain_reasons=tuple(reasons),
+                ood_triggered=False,
+                calibrated_probs=(),
+                top_confidence=0.0,
+                helmholtz_free_energy=0.0,
+                free_energy_gap=0.0,
+                cited_rev_ids=(),
+                sentence_groundings=(),
+                overall_support_ratio=0.0,
+                checklist_answer=compose_precondition_block_message(reasons),
             )
 
         if request.no_active_editions or not request.candidates:
