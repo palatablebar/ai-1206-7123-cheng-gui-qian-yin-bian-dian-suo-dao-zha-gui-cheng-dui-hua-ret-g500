@@ -1,0 +1,16 @@
+services:
+  traction-power-rag:
+    build: .
+    container_name: traction-power-rag-7123
+    ports:
+      - "19623:8000"
+    environment:
+      PYTHONPATH: /app/src
+      TRACTION_RAG_DB: /app/data/traction_power_rag.sqlite3
+      TRACTION_RAG_POLICY: /app/configs/traction_rag_policy.json
+      TRACTION_RAG_SEED: /app/configs/substation_sop_seed.json
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

@@ -1,0 +1,86 @@
+{
+  "policy_id": "traction-sop-policy-2026",
+  "initial_version": 1,
+  "acl_rules": [
+    {
+      "rule_id": "ACL-DENY-TRAINEE-ALL",
+      "role": "TRAINEE_OBSERVER",
+      "voltage_levels": ["DC_1500V", "AC_35KV", "MAIN_110KV"],
+      "effect": "DENY",
+      "priority": 100,
+      "reason_code": "TRAINEE_READONLY_LOCKOUT"
+    },
+    {
+      "rule_id": "ACL-ALLOW-TRAINEE-GENERAL",
+      "role": "TRAINEE_OBSERVER",
+      "voltage_levels": ["GENERAL_AUX"],
+      "effect": "ALLOW",
+      "priority": 40,
+      "reason_code": "TRAINEE_AUX_OBSERVE"
+    },
+    {
+      "rule_id": "ACL-ALLOW-DC1500V",
+      "role": "DC_1500V",
+      "voltage_levels": ["GENERAL_AUX", "DC_1500V"],
+      "effect": "ALLOW",
+      "priority": 60,
+      "reason_code": "QUALIFIED_DC_1500V"
+    },
+    {
+      "rule_id": "ACL-DENY-DC1500V-HIGHER",
+      "role": "DC_1500V",
+      "voltage_levels": ["AC_35KV", "MAIN_110KV"],
+      "effect": "DENY",
+      "priority": 90,
+      "reason_code": "VOLTAGE_QUALIFICATION_INSUFFICIENT"
+    },
+    {
+      "rule_id": "ACL-ALLOW-AC35KV",
+      "role": "AC_35KV",
+      "voltage_levels": ["GENERAL_AUX", "DC_1500V", "AC_35KV"],
+      "effect": "ALLOW",
+      "priority": 70,
+      "reason_code": "QUALIFIED_AC_35KV"
+    },
+    {
+      "rule_id": "ACL-DENY-AC35KV-110KV",
+      "role": "AC_35KV",
+      "voltage_levels": ["MAIN_110KV"],
+      "effect": "DENY",
+      "priority": 95,
+      "reason_code": "MAIN_110KV_CERT_REQUIRED"
+    },
+    {
+      "rule_id": "ACL-ALLOW-MAIN110KV",
+      "role": "MAIN_110KV",
+      "voltage_levels": ["GENERAL_AUX", "DC_1500V", "AC_35KV", "MAIN_110KV"],
+      "effect": "ALLOW",
+      "priority": 80,
+      "reason_code": "QUALIFIED_MAIN_110KV"
+    },
+    {
+      "rule_id": "ACL-DENY-UNSAFE-LOCKOUT",
+      "role": "*",
+      "voltage_levels": ["LOCKED_TEST_BAY"],
+      "effect": "DENY",
+      "priority": 120,
+      "reason_code": "BAY_MAINTENANCE_LOCKOUT"
+    }
+  ],
+  "fusion": {
+    "rrf_k": 60,
+    "bm25_weight": 0.55,
+    "semantic_weight": 0.45,
+    "bm25_k1": 1.5,
+    "bm25_b": 0.75,
+    "embedding_dim": 64
+  },
+  "grounding": {
+    "temperature": 0.45,
+    "max_free_energy": -1.10,
+    "max_energy_gap": -0.45,
+    "min_confidence": 0.25,
+    "min_sentence_support": 0.45,
+    "min_top_rrf_score": 0.008
+  }
+}

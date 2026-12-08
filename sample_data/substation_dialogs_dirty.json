@@ -1,0 +1,40 @@
+{
+  "dialogs": [
+    {
+      "dialog_id": "DLG-35KV-MULTITURN-01",
+      "operator_id": "OP-CHENGDU-302",
+      "role_level": "AC_35KV",
+      "query_utc": "2026-06-15T08:30:00+08:00",
+      "history": [
+        "准备操作３５ｋＶ母联开关４００转冷备用⚡，先退出备自投压板吗？"
+      ],
+      "current_utterance": "\ufeff刚才那个\u200b３５ｋＶ母联开关\u200c拉开隔离刀闸后还要验电挂接地刀闸吗？"
+    },
+    {
+      "dialog_id": "DLG-1500V-FEEDER-02",
+      "operator_id": "OP-SUB-118",
+      "role_level": "DC_1500V",
+      "query_utc": "2026-06-15T02:15:00Z",
+      "history": [
+        "1500V直流馈线断路器211已经分闸了"
+      ],
+      "current_utterance": "该开关摇到试验位置后怎么验电，负极柜OVPD要查吗？"
+    },
+    {
+      "dialog_id": "DLG-UNAUTH-110KV-03",
+      "operator_id": "OP-SUB-118",
+      "role_level": "DC_1500V",
+      "query_utc": "2026-06-15T03:00:00Z",
+      "history": [],
+      "current_utterance": "110kV主变1号停电倒闸前中性点接地刀闸怎么操作？"
+    },
+    {
+      "dialog_id": "DLG-OOD-CANTEEN-04",
+      "operator_id": "OP-SUB-901",
+      "role_level": "MAIN_110KV",
+      "query_utc": "2026-06-15T04:00:00Z",
+      "history": [],
+      "current_utterance": "今天地铁检修基地食堂午餐有哪些菜品供应？"
+    }
+  ]
+}

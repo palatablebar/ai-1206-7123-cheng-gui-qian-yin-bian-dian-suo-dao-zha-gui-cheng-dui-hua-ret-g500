@@ -1,0 +1,76 @@
+{
+  "revisions_valid_and_overlapping": [
+    {
+      "rev_id": "REV-35KV-OVLP-A",
+      "clause_id": "CL-35KV-GIS-TEST",
+      "version_num": 1,
+      "title": "35kV环网柜转检修临时细则A",
+      "voltage_level": "AC_35KV",
+      "equipment_code": "35kV环网柜",
+      "effective_start_utc": "2026-05-01T00:00:00+08:00",
+      "effective_end_utc": "2026-07-01T00:00:00+08:00",
+      "supersedes_rev_id": null,
+      "requires_rev_ids": [],
+      "status": "ACTIVE",
+      "content": "35kV环网柜转检修须先验电确认无压。"
+    },
+    {
+      "rev_id": "REV-35KV-OVLP-B",
+      "clause_id": "CL-35KV-GIS-TEST",
+      "version_num": 2,
+      "title": "35kV环网柜转检修临时细则B",
+      "voltage_level": "AC_35KV",
+      "equipment_code": "35kV环网柜",
+      "effective_start_utc": "2026-06-01T00:00:00Z",
+      "effective_end_utc": "2026-08-01T00:00:00Z",
+      "supersedes_rev_id": null,
+      "requires_rev_ids": [],
+      "status": "ACTIVE",
+      "content": "35kV环网柜转检修须核对SF6压力和接地闭锁。"
+    }
+  ],
+  "revisions_with_cycle": [
+    {
+      "rev_id": "REV-CYCLE-1",
+      "clause_id": "CL-CYCLE",
+      "version_num": 1,
+      "title": "循环修订节点1",
+      "voltage_level": "AC_35KV",
+      "equipment_code": "35kV开关",
+      "effective_start_utc": "2026-01-01T00:00:00Z",
+      "effective_end_utc": "2027-01-01T00:00:00Z",
+      "supersedes_rev_id": "REV-CYCLE-3",
+      "requires_rev_ids": ["REV-CYCLE-2"],
+      "status": "ACTIVE",
+      "content": "循环测试节点1"
+    },
+    {
+      "rev_id": "REV-CYCLE-2",
+      "clause_id": "CL-CYCLE",
+      "version_num": 2,
+      "title": "循环修订节点2",
+      "voltage_level": "AC_35KV",
+      "equipment_code": "35kV开关",
+      "effective_start_utc": "2026-01-01T00:00:00Z",
+      "effective_end_utc": "2027-01-01T00:00:00Z",
+      "supersedes_rev_id": null,
+      "requires_rev_ids": ["REV-CYCLE-3"],
+      "status": "ACTIVE",
+      "content": "循环测试节点2"
+    },
+    {
+      "rev_id": "REV-CYCLE-3",
+      "clause_id": "CL-CYCLE",
+      "version_num": 3,
+      "title": "循环修订节点3",
+      "voltage_level": "AC_35KV",
+      "equipment_code": "35kV开关",
+      "effective_start_utc": "2026-01-01T00:00:00Z",
+      "effective_end_utc": "2027-01-01T00:00:00Z",
+      "supersedes_rev_id": null,
+      "requires_rev_ids": ["REV-CYCLE-1"],
+      "status": "ACTIVE",
+      "content": "循环测试节点3"
+    }
+  ]
+}

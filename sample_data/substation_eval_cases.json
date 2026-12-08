@@ -1,0 +1,61 @@
+{
+  "eval_cases": [
+    {
+      "case_id": "CASE-35KV-BUSTIE",
+      "operator_id": "OP-35KV-01",
+      "role_level": "AC_35KV",
+      "query_utc": "2026-06-15T08:30:00+08:00",
+      "history": [
+        "准备操作35kV母联开关400转冷备用"
+      ],
+      "utterance": "刚才那个35kV母联开关退出备自投压板后拉隔离刀闸和挂接地刀闸怎么操作？",
+      "relevant_rev_ids": ["SOP-35KV-BT-2026R2"],
+      "expected_abstain": false,
+      "expected_abstain_code": null
+    },
+    {
+      "case_id": "CASE-1500V-FEEDER",
+      "operator_id": "OP-1500V-02",
+      "role_level": "DC_1500V",
+      "query_utc": "2026-06-15T01:00:00Z",
+      "history": [],
+      "utterance": "1500V直流馈线断路器211分闸摇至试验位置后如何验电挂接地线？",
+      "relevant_rev_ids": ["SOP-1500V-FDR-2026R1"],
+      "expected_abstain": false,
+      "expected_abstain_code": null
+    },
+    {
+      "case_id": "CASE-110KV-MAIN",
+      "operator_id": "OP-110KV-03",
+      "role_level": "MAIN_110KV",
+      "query_utc": "2026-06-15T01:00:00Z",
+      "history": [],
+      "utterance": "110kV主变1号停电倒闸前如何合中性点接地刀闸并断开101断路器？",
+      "relevant_rev_ids": ["SOP-110KV-XFMR-2026R1"],
+      "expected_abstain": false,
+      "expected_abstain_code": null
+    },
+    {
+      "case_id": "CASE-OOD-EMPTY-POS",
+      "operator_id": "OP-110KV-03",
+      "role_level": "MAIN_110KV",
+      "query_utc": "2026-06-15T01:00:00Z",
+      "history": [],
+      "utterance": "火星轨道着陆器推进剂加注温度阈值是多少？",
+      "relevant_rev_ids": [],
+      "expected_abstain": true,
+      "expected_abstain_code": "ABSTAIN_INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "case_id": "CASE-ACL-DENIED-EMPTY-POOL",
+      "operator_id": "OP-TRAINEE-99",
+      "role_level": "TRAINEE_OBSERVER",
+      "query_utc": "2026-06-15T01:00:00Z",
+      "history": [],
+      "utterance": "110kV主变1号停电倒闸怎么合接地刀闸？",
+      "relevant_rev_ids": ["SOP-110KV-XFMR-2026R1"],
+      "expected_abstain": true,
+      "expected_abstain_code": "ACL_DENIED"
+    }
+  ]
+}

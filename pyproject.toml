@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "traction-power-rag"
+version = "0.1.0"
+description = "Urban rail traction substation switching SOP conversational RAG with voltage ACL pruning and revision invalidation"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
